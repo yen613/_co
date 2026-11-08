@@ -39,5 +39,55 @@ CHIP CPU {
         pc[15];          // address of next instruction
 
     PARTS:
-    // Put your code here:
+    // 判斷指令類型：A-指令 (instruction[15] == 0) 或 C-指令 (instruction[15] == 1)
+    Not(in=instruction[15], out=isAInstr);
+    Not(in=isAInstr, out=isCInstr);
+
+    // --- A 暫存器控制 ---
+    // A-指令時輸入為指令本身，C-指令且 d1=1 時輸入為 ALU 計算結果
+    Mux16(a=instruction, b=aluOut, sel=instruction[15], out=inA);
+    And(a=isCInstr, b=instruction[5], out=loadAFromALU);
+    Or(a=isAInstr, b=loadAFromALU, out=loadA);
+    ARegister(in=inA, load=loadA, out=outA, out[0..14]=addressM);
+
+    // --- D 暫存器控制 ---
+    // C-指令且 d2=1 (instruction[4]) 時載入 ALU 結果
+    And(a=isCInstr, b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=outD);
+
+    // --- ALU 輸入選擇與運算 ---
+    // 由 a 位元 (instruction[12]) 決定 ALU 的 y 輸入是 A 暫存器還是 Memory (inM)
+    Mux16(a=outA, b=inM, sel=instruction[12], out=inAM);
+
+    ALU(x=outD, y=inAM,
+        zx=instruction[11],
+        nx=instruction[10],
+        zy=instruction[9],
+        ny=instruction[8],
+        f=instruction[7],
+        no=instruction[6],
+        out=aluOut,
+        out=outM,
+        zr=zr,
+        ng=ng);
+
+    // --- 記憶體寫入訊號 (writeM) ---
+    // C-指令且 d3=1 (instruction[3]) 時將結果寫入 RAM
+    And(a=isCInstr, b=instruction[3], out=writeM);
+
+    // --- 跳躍控制 (PC) ---
+    // 檢查 ALU 輸出是否大於 0 (非 0 且非負數)
+    Or(a=zr, b=ng, out=zrOrNg);
+    Not(in=zrOrNg, out=isPos);
+
+    // 依據 j1, j2, j3 與條件比較
+    And(a=instruction[2], b=ng, out=jlt);   // j1: out < 0
+    And(a=instruction[1], b=zr, out=jeq);   // j2: out == 0
+    And(a=instruction[0], b=isPos, out=jgt);// j3: out > 0
+
+    Or(a=jlt, b=jeq, out=jle);
+    Or(a=jle, b=jgt, out=jumpCond);
+    And(a=isCInstr, b=jumpCond, out=pcLoad); // 必須是 C-指令才能觸發跳躍
+
+    PC(in=outA, load=pcLoad, inc=true, reset=reset, out[0..14]=pc);
 }

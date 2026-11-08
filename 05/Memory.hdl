@@ -27,5 +27,17 @@ CHIP Memory {
     OUT out[16];
 
     PARTS:
-    // Put your code here:
+    // 依據 address[13..14] 決定寫入目標：
+    // 00 或 01: RAM16K (0 ~ 16383)
+    // 10: Screen (16384 ~ 24575)
+    // 11: Keyboard (唯讀，不寫入)
+    DMux4Way(in=load, sel=address[13..14], a=loadRAM1, b=loadRAM2, c=loadScreen, d=loadKbd);
+    Or(a=loadRAM1, b=loadRAM2, out=loadRAM);
+
+    RAM16K(in=in, load=loadRAM, address=address[0..13], out=outRAM);
+    Screen(in=in, load=loadScreen, address=address[0..12], out=outScreen);
+    Keyboard(out=outKbd);
+
+    // 依據 address[13..14] 選擇輸出值
+    Mux4Way16(a=outRAM, b=outRAM, c=outScreen, d=outKbd, sel=address[13..14], out=out);
 }

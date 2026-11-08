@@ -33,14 +33,41 @@ CHIP ALU {
         nx, // negate the x input?
         zy, // zero the y input?
         ny, // negate the y input?
-        f,  // compute out = x + y (if 1) or x & y (if 0)
+        f,  // compute (out = x + y) or (out = x & y)?
         no; // negate the out output?
 
     OUT 
         out[16], // 16-bit output
-        zr, // 1 if (out == 0), 0 otherwise
-        ng; // 1 if (out < 0),  0 otherwise
+        zr,      // 1 if (out == 0), 0 otherwise
+        ng;      // 1 if (out < 0),  0 otherwise
 
     PARTS:
-   // Put you code here:
+    // 1. 處理 x 輸入 (zx, nx)
+    Mux16(a=x, b=false, sel=zx, out=x0);
+    Not16(in=x0, out=notx0);
+    Mux16(a=x0, b=notx0, sel=nx, out=x1);
+
+    // 2. 處理 y 輸入 (zy, ny)
+    Mux16(a=y, b=false, sel=zy, out=y0);
+    Not16(in=y0, out=noty0);
+    Mux16(a=y0, b=noty0, sel=ny, out=y1);
+
+    // 3. 根據 f 決定運算 (Add16 或 And16)
+    Add16(a=x1, b=y1, out=addXY);
+    And16(a=x1, b=y1, out=andXY);
+    Mux16(a=andXY, b=addXY, sel=f, out=resultF);
+
+    // 4. 根據 no 決定輸出反向，並拆分腳位供狀態旗標使用
+    Not16(in=resultF, out=notResultF);
+    Mux16(a=resultF, b=notResultF, sel=no, 
+          out=out, 
+          out[0..7]=low8, 
+          out[8..15]=high8, 
+          out[15]=ng);
+
+    // 5. 輸出 zr (判斷是否為 0)
+    Or8Way(in=low8, out=orLow);
+    Or8Way(in=high8, out=orHigh);
+    Or(a=orLow, b=orHigh, out=notZero);
+    Not(in=notZero, out=zr);
 }

@@ -4,9 +4,8 @@
 // File name: projects/01/And.hdl
 
 /**
- * And gate: 
- * out = 1 if (a == 1 and b == 1)
- *       0 otherwise
+ * And gate:
+ * out = (((a == 1) && (b == 1))), 1, 0)
  */
 
 CHIP And {
@@ -14,5 +13,6 @@ CHIP And {
     OUT out;
 
     PARTS:
-    // Put your code here:
+    Nand(a=a, b=b, out=nandOut);
+    Not(in=nandOut, out=out);
 }

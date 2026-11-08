@@ -18,5 +18,10 @@ CHIP Mux8Way16 {
     OUT out[16];
 
     PARTS:
-    // Put your code here:
+    // 第一層：分別從前半組與後半組用 sel[0..1] 各選出一組候選匯流排
+    Mux4Way16(a=a, b=b, c=c, d=d, sel=sel[0..1], out=muxABCD);
+    Mux4Way16(a=e, b=f, c=g, d=h, sel=sel[0..1], out=muxEFGH);
+
+    // 第二層：用 sel[2] 在兩組候選匯流排中定奪最終輸出
+    Mux16(a=muxABCD, b=muxEFGH, sel=sel[2], out=out);
 }
